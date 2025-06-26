@@ -82,10 +82,10 @@ fn camera_movement_system(
     let speed = 2.0; // Reduced from 5.0 to 2.0 for slower movement
     let mut rotation_delta = Vec2::ZERO;
     // Keyboard movement
-    if keyboard_input.pressed(KeyCode::KeyW) {
+    if keyboard_input.pressed(KeyCode::KeyS) {
         direction.z -= 1.0;
     }
-    if keyboard_input.pressed(KeyCode::KeyS) {
+    if keyboard_input.pressed(KeyCode::KeyW) {
         direction.z += 1.0;
     }
     if keyboard_input.pressed(KeyCode::KeyA) {
@@ -94,10 +94,10 @@ fn camera_movement_system(
     if keyboard_input.pressed(KeyCode::KeyD) {
         direction.x += 1.0;
     }
-    if keyboard_input.pressed(KeyCode::Space) {
+    if keyboard_input.pressed(KeyCode::KeyR) {
         direction.y += 1.0;
     }
-    if keyboard_input.pressed(KeyCode::ShiftLeft) {
+    if keyboard_input.pressed(KeyCode::KeyF) {
         direction.y -= 1.0;
     }
     if direction != Vec3::ZERO {
