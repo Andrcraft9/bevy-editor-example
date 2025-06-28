@@ -1,5 +1,4 @@
-use bevy::input::mouse::MouseMotion;
-use bevy::prelude::*;
+use bevy::{input::mouse::MouseMotion, prelude::*};
 
 fn main() {
     App::new()
@@ -19,48 +18,45 @@ fn main() {
 fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     // Spawn a camera (movable)
     commands.spawn((
-        Camera3dBundle {
-            // Place camera at (0, 1.5, 3.0) looking at origin for a closer, centered view
-            transform: Transform::from_xyz(0.0, 1.5, 3.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Camera3d {
             ..Default::default()
         },
+        // Place camera at (0, 1.5, 3.0) looking at origin for a closer, centered view
+        Transform::from_xyz(0.0, 1.5, 3.0).looking_at(Vec3::ZERO, Vec3::Y),
         MovableCamera,
     ));
     // Add a light so the glTF model is visible
-    commands.spawn(PointLightBundle {
-        point_light: PointLight {
+    commands.spawn((
+        PointLight {
             intensity: 4000.0, // Slightly brighter
             shadows_enabled: true,
             ..Default::default()
         },
         // Place light above and in front of the model
-        transform: Transform::from_xyz(2.0, 4.0, 3.0),
-        ..Default::default()
-    });
+        Transform::from_xyz(2.0, 4.0, 3.0),
+    ));
+
     // Load a glTF scene (replace with your actual asset path)
-    commands.spawn(SceneBundle {
-        scene: asset_server.load("models/BoomBox.gltf#Scene0"),
-        transform: Transform {
+    let model_scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/BoomBox.gltf"));
+    commands.spawn((
+        SceneRoot(model_scene),
+        Transform {
             scale: Vec3::splat(50.0),
             ..Default::default()
         },
-        ..Default::default()
-    });
+    ));
+
     // Spawn a UI text entity for camera info
+    let font = asset_server.load("fonts/default.otf");
     commands.spawn((
-        TextBundle::from_section(
-            "Camera position: (0.00, 0.00, 0.00), direction: (0.00, 0.00, -1.00)",
-            TextStyle {
-                font: asset_server.load("fonts/default.otf"),
-                font_size: 24.0,
-                color: Color::WHITE,
-            },
-        ).with_style(Style {
-            position_type: PositionType::Absolute,
-            left: Val::Px(15.0),
-            top: Val::Px(15.0),
-            ..Default::default()
-        }),
+        Text::new(
+            "Camera position: (0.00, 0.00, 0.00), direction: (0.00, 0.00, -1.00)".to_string(),
+        ),
+        TextFont {
+            font: font.clone(),
+            font_size: 50.0,
+            ..default()
+        },
         CameraInfoText,
     ));
 }
@@ -122,7 +118,7 @@ fn camera_movement_system(
         let right = transform.right();
         let up = transform.up();
         let movement = right * direction.x + up * direction.y + forward * direction.z;
-        transform.translation += movement * speed * time.delta_seconds();
+        transform.translation += movement * speed * time.delta_secs();
         // Print camera position and direction
         println!(
             "Camera position: ({:.2}, {:.2}, {:.2}), direction: ({:.2}, {:.2}, {:.2})",
@@ -140,10 +136,10 @@ fn update_camera_info_text(
     camera_query: Query<&Transform, With<MovableCamera>>,
     mut text_query: Query<&mut Text, With<CameraInfoText>>,
 ) {
-    if let (Ok(transform), Ok(mut text)) = (camera_query.get_single(), text_query.get_single_mut()) {
+    if let (Ok(transform), Ok(mut text)) = (camera_query.single(), text_query.single_mut()) {
         let pos = transform.translation;
         let dir = transform.forward();
-        text.sections[0].value = format!(
+        text.0 = format!(
             "Camera position: ({:.2}, {:.2}, {:.2}), direction: ({:.2}, {:.2}, {:.2})",
             pos.x, pos.y, pos.z, dir.x, dir.y, dir.z
         );
