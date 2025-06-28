@@ -1,5 +1,12 @@
 use bevy::{input::mouse::MouseMotion, prelude::*};
 
+use bevy::{
+    core_pipeline::Skybox,
+    render::{
+        render_resource::{TextureViewDescriptor, TextureViewDimension}
+    },
+};
+
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -11,32 +18,43 @@ fn main() {
             ..Default::default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, (camera_movement_system, update_camera_info_text))
+        .add_systems(
+            Update,
+            (
+                asset_loaded,
+                camera_movement_system,
+                update_camera_info_text,
+            ),
+        )
         .run();
 }
 
 fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
-    // Spawn a camera (movable)
+    let skybox_handle = asset_server.load("images/array_cubemap.png");
     commands.spawn((
         Camera3d {
             ..Default::default()
         },
-        // Place camera at (0, 1.5, 3.0) looking at origin for a closer, centered view
         Transform::from_xyz(0.0, 1.5, 3.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Skybox {
+            image: skybox_handle.clone(),
+            brightness: 1000.0,
+            ..default()
+        },
         MovableCamera,
     ));
+
     // Add a light so the glTF model is visible
     commands.spawn((
         PointLight {
-            intensity: 4000.0, // Slightly brighter
+            intensity: 4000.0,
             shadows_enabled: true,
             ..Default::default()
         },
-        // Place light above and in front of the model
         Transform::from_xyz(2.0, 4.0, 3.0),
     ));
 
-    // Load a glTF scene (replace with your actual asset path)
+    // Load a glTF scene
     let model_scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/BoomBox.gltf"));
     commands.spawn((
         SceneRoot(model_scene),
@@ -59,6 +77,11 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
         },
         CameraInfoText,
     ));
+
+    commands.insert_resource(Cubemap {
+        is_loaded: false,
+        image_handle: skybox_handle,
+    });
 }
 
 #[derive(Component)]
@@ -66,6 +89,28 @@ struct MovableCamera;
 
 #[derive(Component)]
 struct CameraInfoText;
+
+#[derive(Resource)]
+struct Cubemap {
+    is_loaded: bool,
+    image_handle: Handle<Image>,
+}
+
+fn asset_loaded(
+    asset_server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+    mut cubemap: ResMut<Cubemap>,
+) {
+    if !cubemap.is_loaded && asset_server.load_state(&cubemap.image_handle).is_loaded() {
+        let image = images.get_mut(&cubemap.image_handle).unwrap();
+        image.reinterpret_stacked_2d_as_array(6);
+        image.texture_view_descriptor = Some(TextureViewDescriptor {
+            dimension: Some(TextureViewDimension::Cube),
+            ..default()
+        });
+        cubemap.is_loaded = true;
+    }
+}
 
 fn camera_movement_system(
     keyboard_input: Res<ButtonInput<KeyCode>>,
