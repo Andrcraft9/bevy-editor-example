@@ -30,7 +30,7 @@ fn main() {
 }
 
 fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
-    let skybox_handle = asset_server.load("images/array_cubemap.png");
+    let skybox_handle = asset_server.load("cubemaps/sky/map.png");
     commands.spawn((
         Camera3d {
             ..Default::default()
