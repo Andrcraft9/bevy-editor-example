@@ -1,9 +1,14 @@
+use bevy::gizmos::config;
 use bevy::prelude::*;
 use bevy::{
     core_pipeline::Skybox,
     render::render_resource::{TextureViewDescriptor, TextureViewDimension},
 };
 use bevy::{input::mouse::AccumulatedMouseMotion, input::mouse::MouseMotion};
+
+use bevy_inspector_egui::bevy_egui::EguiPlugin;
+use bevy_inspector_egui::quick::WorldInspectorPlugin;
+
 use std::f32::consts::FRAC_PI_2;
 
 const kCameraSensivity: f32 = 0.005;
@@ -19,6 +24,10 @@ fn main() {
             }),
             ..Default::default()
         }))
+        .add_plugins(EguiPlugin {
+            enable_multipass_for_primary_context: true,
+        })
+        .add_plugins(WorldInspectorPlugin::new())
         .add_systems(Startup, setup)
         .add_systems(
             Update,
@@ -26,6 +35,7 @@ fn main() {
                 asset_loaded,
                 camera_movement_system,
                 update_camera_info_text,
+                config_system,
             ),
         )
         .run();
@@ -45,6 +55,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
                 ..default()
             },
             MovableCamera,
+            Name::new("Player"),
         ))
         .id();
 
@@ -64,19 +75,21 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             scale: Vec3::splat(50.0),
             ..Default::default()
         },
+        Name::new("BoomBox"),
     ));
 
     let pistol_scene =
-        asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/pistol/scene.gltf"));
+        asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/magnum-pistol/scene.gltf"));
     commands.entity(player).with_child((
         SceneRoot(pistol_scene),
         Transform {
-            translation: Vec3::new(1.0, -1.0, -2.5),
-            rotation: Quat::from_rotation_y(std::f32::consts::PI),
-            scale: Vec3::splat(5.0),
+            scale: Vec3::splat(0.01),
+            translation: Vec3::new(0.125, -0.1, -0.5),
+            rotation: Quat::from_rotation_y(FRAC_PI_2),
             ..Default::default()
         },
         RightHandGun,
+        Name::new("Gun"),
     ));
 
     // Spawn a UI text entity for camera info
@@ -97,6 +110,10 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
         is_loaded: false,
         image_handle: skybox_handle,
     });
+
+    commands.insert_resource(EditorConfig {
+        mode: EditorMode::Edit,
+    });
 }
 
 #[derive(Component)]
@@ -112,6 +129,17 @@ struct RightHandGun;
 struct Cubemap {
     is_loaded: bool,
     image_handle: Handle<Image>,
+}
+
+#[derive(PartialEq)]
+enum EditorMode {
+    Edit,
+    Play,
+}
+
+#[derive(Resource)]
+struct EditorConfig {
+    mode: EditorMode,
 }
 
 fn asset_loaded(
@@ -135,47 +163,50 @@ fn camera_movement_system(
     accumulated_mouse_motion: Res<AccumulatedMouseMotion>,
     mut query: Query<&mut Transform, With<MovableCamera>>,
     time: Res<Time>,
+    config: Res<EditorConfig>,
 ) {
-    let mut direction = Vec3::ZERO;
-    let speed = kCameraSpeed;
-    if keyboard_input.pressed(KeyCode::KeyS) {
-        direction.z -= 1.0;
-    }
-    if keyboard_input.pressed(KeyCode::KeyW) {
-        direction.z += 1.0;
-    }
-    if keyboard_input.pressed(KeyCode::KeyA) {
-        direction.x -= 1.0;
-    }
-    if keyboard_input.pressed(KeyCode::KeyD) {
-        direction.x += 1.0;
-    }
-    if keyboard_input.pressed(KeyCode::KeyR) {
-        direction.y += 1.0;
-    }
-    if keyboard_input.pressed(KeyCode::KeyF) {
-        direction.y -= 1.0;
-    }
-    if direction != Vec3::ZERO {
-        direction = direction.normalize();
-    }
-
-    for mut transform in &mut query {
-        let rotation_delta = accumulated_mouse_motion.delta;
-        if rotation_delta != Vec2::ZERO {
-            let delta_yaw = -rotation_delta.x * kCameraSensivity;
-            let delta_pitch = -rotation_delta.y * kCameraSensivity;
-            let (yaw, pitch, roll) = transform.rotation.to_euler(EulerRot::YXZ);
-            let yaw = yaw + delta_yaw;
-            const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
-            let pitch = (pitch + delta_pitch).clamp(-PITCH_LIMIT, PITCH_LIMIT);
-            transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+    if config.mode == EditorMode::Play {
+        let mut direction = Vec3::ZERO;
+        let speed = kCameraSpeed;
+        if keyboard_input.pressed(KeyCode::KeyS) {
+            direction.z -= 1.0;
         }
-        let forward = transform.forward();
-        let right = transform.right();
-        let up = transform.up();
-        let movement = right * direction.x + up * direction.y + forward * direction.z;
-        transform.translation += movement * speed * time.delta_secs();
+        if keyboard_input.pressed(KeyCode::KeyW) {
+            direction.z += 1.0;
+        }
+        if keyboard_input.pressed(KeyCode::KeyA) {
+            direction.x -= 1.0;
+        }
+        if keyboard_input.pressed(KeyCode::KeyD) {
+            direction.x += 1.0;
+        }
+        if keyboard_input.pressed(KeyCode::KeyR) {
+            direction.y += 1.0;
+        }
+        if keyboard_input.pressed(KeyCode::KeyF) {
+            direction.y -= 1.0;
+        }
+        if direction != Vec3::ZERO {
+            direction = direction.normalize();
+        }
+
+        for mut transform in &mut query {
+            let rotation_delta = accumulated_mouse_motion.delta;
+            if rotation_delta != Vec2::ZERO {
+                let delta_yaw = -rotation_delta.x * kCameraSensivity;
+                let delta_pitch = -rotation_delta.y * kCameraSensivity;
+                let (yaw, pitch, roll) = transform.rotation.to_euler(EulerRot::YXZ);
+                let yaw = yaw + delta_yaw;
+                const PITCH_LIMIT: f32 = FRAC_PI_2 - 0.01;
+                let pitch = (pitch + delta_pitch).clamp(-PITCH_LIMIT, PITCH_LIMIT);
+                transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, roll);
+            }
+            let forward = transform.forward();
+            let right = transform.right();
+            let up = transform.up();
+            let movement = right * direction.x + up * direction.y + forward * direction.z;
+            transform.translation += movement * speed * time.delta_secs();
+        }
     }
 }
 
@@ -190,5 +221,21 @@ fn update_camera_info_text(
             "Camera position: ({:.2}, {:.2}, {:.2}), direction: ({:.2}, {:.2}, {:.2})",
             pos.x, pos.y, pos.z, dir.x, dir.y, dir.z
         );
+    }
+}
+
+fn config_system(
+    keyboard_input: Res<ButtonInput<KeyCode>>,
+    mut app_exit_events: EventWriter<bevy::app::AppExit>,
+    mut config: ResMut<EditorConfig>,
+) {
+    if keyboard_input.just_pressed(KeyCode::Escape) {
+        app_exit_events.write(bevy::app::AppExit::default());
+    }
+    if (keyboard_input.just_pressed(KeyCode::KeyO)) {
+        config.mode = EditorMode::Edit;
+    }
+    if (keyboard_input.just_pressed(KeyCode::KeyP)) {
+        config.mode = EditorMode::Play;
     }
 }
