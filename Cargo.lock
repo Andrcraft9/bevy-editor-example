@@ -408,6 +408,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy-editor-example"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "bevy-inspector-egui",
+]
+
+[[package]]
 name = "bevy-inspector-egui"
 version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2470,14 +2478,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54614a3312934d066701a80f20f15fa3b56d67ac7722b39eea5b4c9dd1d66c94"
 dependencies = [
  "thread_local",
-]
-
-[[package]]
-name = "game"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "bevy-inspector-egui",
 ]
 
 [[package]]

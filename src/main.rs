@@ -1,10 +1,10 @@
-use bevy::gizmos::config;
+use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
+use bevy::window::{CursorGrabMode, CursorOptions};
 use bevy::{
     core_pipeline::Skybox,
     render::render_resource::{TextureViewDescriptor, TextureViewDimension},
 };
-use bevy::{input::mouse::AccumulatedMouseMotion, input::mouse::MouseMotion};
 
 use bevy_inspector_egui::bevy_egui::EguiPlugin;
 use bevy_inspector_egui::quick::WorldInspectorPlugin;
@@ -19,7 +19,12 @@ fn main() {
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 resolution: (1280.0, 720.0).into(),
-                title: "Bevy glTF Example".to_string(),
+                title: "Bevy Editor Example".to_string(),
+                cursor_options: CursorOptions {
+                    grab_mode: CursorGrabMode::Confined,
+                    visible: false,
+                    ..Default::default()
+                },
                 ..Default::default()
             }),
             ..Default::default()
@@ -48,7 +53,7 @@ fn setup(
     asset_server: Res<AssetServer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
 ) {
-    let skybox_handle = asset_server.load("cubemaps/sky/map.png");
+    let skybox_handle = asset_server.load("cubemaps/hills/map.png");
     let player = commands
         .spawn((
             Camera3d {
@@ -65,14 +70,9 @@ fn setup(
         ))
         .id();
 
-    commands.spawn((
-        PointLight {
-            intensity: 4000.0,
-            shadows_enabled: true,
-            ..Default::default()
-        },
-        Transform::from_xyz(2.0, 4.0, 3.0),
-    ));
+    commands.spawn(DirectionalLight {
+        ..Default::default()
+    });
 
     // magnum-pistol/scene.glt:
     // - 0 - full
@@ -88,11 +88,12 @@ fn setup(
         index,
     });
 
-    let model_scene = asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/BoomBox.gltf"));
+    let model_scene =
+        asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/pbr-target/scene.gltf"));
     commands.spawn((
         SceneRoot(model_scene),
         Transform {
-            scale: Vec3::splat(50.0),
+            scale: Vec3::splat(1.0),
             ..Default::default()
         },
         Name::new("BoomBox"),
@@ -126,13 +127,30 @@ fn setup(
         CameraInfoText,
     ));
 
+    commands.spawn((
+        Text::new(
+            "Control:\n P - play\n O - edit\n WASDRF - fly\n SPACE - control animation\n ESC - exit".to_string(),
+        ),
+        TextFont {
+            font: font.clone(),
+            font_size: 20.0,
+            ..default()
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(5.0),
+            right: Val::Px(5.0),
+            ..default()
+        },
+    ));
+
     commands.insert_resource(Cubemap {
         is_loaded: false,
         image_handle: skybox_handle,
     });
 
     commands.insert_resource(EditorConfig {
-        mode: EditorMode::Edit,
+        mode: EditorMode::Play,
     });
 
     print!("Setup done\n");
@@ -292,7 +310,7 @@ fn animation_control(
             if playing_animation.is_paused() {
                 playing_animation.resume();
             } else {
-                playing_animation.replay();
+                playing_animation.pause();
             }
         }
     }
@@ -302,14 +320,21 @@ fn config_system(
     keyboard_input: Res<ButtonInput<KeyCode>>,
     mut app_exit_events: EventWriter<bevy::app::AppExit>,
     mut config: ResMut<EditorConfig>,
+    mut windows: Query<&mut Window>,
 ) {
     if keyboard_input.just_pressed(KeyCode::Escape) {
         app_exit_events.write(bevy::app::AppExit::default());
     }
-    if (keyboard_input.just_pressed(KeyCode::KeyO)) {
+    if keyboard_input.just_pressed(KeyCode::KeyO) {
         config.mode = EditorMode::Edit;
+        if let Ok(mut window) = windows.single_mut() {
+            window.cursor_options.visible = true;
+        }
     }
-    if (keyboard_input.just_pressed(KeyCode::KeyP)) {
+    if keyboard_input.just_pressed(KeyCode::KeyP) {
         config.mode = EditorMode::Play;
+        if let Ok(mut window) = windows.single_mut() {
+            window.cursor_options.visible = false;
+        }
     }
 }
